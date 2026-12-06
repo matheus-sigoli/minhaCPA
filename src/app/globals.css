@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+/* minhaCPA — preto como base, azul-claro como ação, dourado como conquista.
+   Dourado é raro de propósito: aprovação, metas e destaques editoriais. */
+@theme {
+  --color-ink: #0a0b0d;
+  --color-ink-2: #111317;
+  --color-ink-3: #181b21;
+  --color-line: #262a32;
+  --color-line-2: #343944;
+  --color-paper: #eceef1;
+  --color-mute: #9aa2ae;
+  --color-mute-2: #7f8693; /* AA 4.7:1 sobre ink-3 */
+  --color-sky: #8fd3fe;
+  --color-sky-deep: #4fb3ef;
+  --color-sky-wash: #0f2433;
+  --color-gold: #d9b45a;
+  --color-gold-deep: #b8913a;
+  --color-gold-wash: #2a2210;
+  --color-danger: #f08a7e;
+  --color-ok: #8fd3a8;
+
+  --font-display: var(--font-newsreader), ui-serif, Georgia, serif;
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+@layer base {
+  html { color-scheme: dark; -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01";
+    text-rendering: optimizeLegibility;
+  }
+  ::selection { background: var(--color-sky); color: var(--color-ink); }
+  :focus-visible { outline: 2px solid var(--color-sky); outline-offset: 2px; border-radius: 2px; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Tipografia do conteúdo das aulas */
+.lesson { font-size: 1.0625rem; line-height: 1.7; color: #d6d9de; max-width: 68ch; }
+.lesson h2 { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.2; color: var(--color-paper); margin: 2.25rem 0 0.75rem; }
+.lesson h3 { font-weight: 600; color: var(--color-paper); margin: 1.75rem 0 0.5rem; }
+.lesson p { margin: 0.9rem 0; }
+.lesson ul, .lesson ol { margin: 0.75rem 0; padding-left: 1.25rem; }
+.lesson ul { list-style: square; }
+.lesson ol { list-style: decimal; }
+.lesson li { margin: 0.35rem 0; }
+.lesson li::marker { color: var(--color-sky); }
+.lesson strong { color: var(--color-paper); font-weight: 600; }
+.lesson table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.lesson th { text-align: left; font-weight: 600; color: var(--color-paper); border-bottom: 1px solid var(--color-line-2); padding: 0.6rem 0.75rem 0.6rem 0; }
+.lesson td { border-bottom: 1px solid var(--color-line); padding: 0.6rem 0.75rem 0.6rem 0; vertical-align: top; }
+.lesson blockquote { margin: 1.5rem 0; padding: 0.9rem 1.1rem; border-left: 3px solid var(--color-gold); background: var(--color-gold-wash); color: #efe3c2; border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.lesson blockquote p { margin: 0; }
+.lesson code { font-family: var(--font-mono); font-size: 0.9em; background: var(--color-ink-3); padding: 0.1em 0.35em; border-radius: 3px; }
+.lesson a { color: var(--color-sky); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Seção "Na prova" dentro da aula */
+.lesson h2.na-prova { color: var(--color-gold); display: flex; align-items: center; gap: 0.6rem; }
+.lesson h2.na-prova::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--color-gold); }
+.lesson h2.na-prova + ul { border-left: 2px solid var(--color-gold); background: var(--color-gold-wash); padding: 0.9rem 1rem 0.9rem 2rem; border-radius: 0 var(--radius-md) var(--radius-md) 0; color: #efe3c2; }
+.lesson h2.na-prova + ul li::marker { color: var(--color-gold); }
