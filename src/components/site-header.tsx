@@ -14,6 +14,7 @@ const publicNav = [
   { href: "/#trilha", label: "Certificações" },
   { href: "/#modulos", label: "Módulos" },
   { href: "/#prova", label: "A prova" },
+  { href: "/#criador", label: "Quem fez" },
 ];
 
 const linkCls = "rounded-md px-2.5 py-2 text-mute transition-colors hover:text-paper";

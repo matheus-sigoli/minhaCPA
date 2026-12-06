@@ -14,6 +14,7 @@ type Cert = {
   status: "disponivel" | "em_breve"; modules: Module[];
 };
 
+const CREATOR_PHOTO = "/criador/matheus-sigoli.jpg";
 const PHOTO = "https://upload.wikimedia.org/wikipedia/commons/b/b8/Sao_Paulo_Stock_Exchange.jpg";
 const fields = ["bg-[#6fa9cc]", "bg-sky", "bg-[#b9d9ee]", "bg-gold"];
 const marks: Record<string, string> = { cpa: "CPA", "c-pro-r": "R", "c-pro-i": "I" };
@@ -197,6 +198,34 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
                 </li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        {/* Quem fez: o criador do projeto */}
+        <section id="criador" aria-labelledby="criador-t" className="scroll-mt-24 bg-paper text-ink">
+          <div className="mx-auto grid max-w-[1440px] items-center gap-10 px-5 py-20 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:px-8 lg:gap-16 lg:py-28">
+            <figure data-reveal className="relative aspect-[4/5] w-full max-w-[460px] overflow-hidden bg-[#cfd3da]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={CREATOR_PHOTO} alt="Matheus Sigoli, criador do minhaCPA" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover grayscale" />
+            </figure>
+            <div>
+              <p data-reveal className="text-[13px] font-medium uppercase tracking-[0.28em] text-[#5b6270]">Quem fez</p>
+              <h2 id="criador-t" data-reveal style={{ transitionDelay: "80ms" }} className="mt-5 text-[clamp(52px,7vw,112px)] font-semibold uppercase leading-[0.88] tracking-[-0.045em]">
+                Matheus<br />Sigoli
+              </h2>
+              <p data-reveal style={{ transitionDelay: "160ms" }} className="mt-8 max-w-[46ch] text-[18px] leading-relaxed text-[#30353f]">
+                Criador e desenvolvedor do minhaCPA. Montei a plataforma que eu queria ter encontrado para estudar para as
+                certificações ANBIMA: gratuita, organizada pelo programa oficial e com simulados no formato da prova.
+              </p>
+              <div data-reveal style={{ transitionDelay: "240ms" }} className="mt-9 flex flex-wrap items-center gap-6">
+                <a href="https://github.com/matheus-sigoli" target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center bg-ink px-6 text-[15px] font-medium text-paper transition-[background-color,transform] duration-150 hover:bg-[#23272f] active:translate-y-px">
+                  GitHub de Matheus Sigoli
+                </a>
+                <a href="https://github.com/matheus-sigoli/minhaCPA" target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center text-[15px] font-medium underline decoration-[#9aa2ae] underline-offset-[6px] transition-colors hover:decoration-ink">
+                  Código do projeto
+                </a>
+              </div>
+            </div>
           </div>
         </section>
 
