@@ -2,11 +2,12 @@ import "server-only";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { env } from "@/lib/env";
-import { secureCookieOptions } from "./cookies";
+import { fetchWithTimeout, secureCookieOptions } from "./cookies";
 
 export async function createClient() {
   const cookieStore = await cookies();
   return createServerClient(env.supabaseUrl, env.supabaseAnonKey, {
+    global: { fetch: fetchWithTimeout(8000) },
     cookieOptions: secureCookieOptions,
     cookies: {
       getAll: () => cookieStore.getAll(),

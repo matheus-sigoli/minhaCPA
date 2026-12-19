@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { secureCookieOptions } from "@/lib/supabase/cookies";
+import { fetchWithTimeout, secureCookieOptions } from "@/lib/supabase/cookies";
 
 const PROTECTED = ["/painel", "/cursos", "/simulados", "/admin", "/conta"];
 
@@ -32,7 +32,24 @@ export async function middleware(request: NextRequest) {
 
   let response = NextResponse.next({ request: { headers: requestHeaders } });
 
+  const path = request.nextUrl.pathname;
+  const isProtected = PROTECTED.some((p) => path === p || path.startsWith(`${p}/`));
+  const hasSession = request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+
+  // Visitante sem sessão: não há o que renovar, então nem consulta o Supabase.
+  if (!hasSession) {
+    if (isProtected) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/entrar";
+      url.search = `?next=${encodeURIComponent(path)}`;
+      return NextResponse.redirect(url);
+    }
+    response.headers.set("Content-Security-Policy", csp);
+    return response;
+  }
+
   const supabase = createServerClient(supabaseUrl, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    global: { fetch: fetchWithTimeout(5000) },
     cookieOptions: secureCookieOptions,
     cookies: {
       getAll: () => request.cookies.getAll(),
@@ -47,9 +64,15 @@ export async function middleware(request: NextRequest) {
   });
 
   // Renova a sessão e valida o usuário a cada requisição.
-  const { data } = await supabase.auth.getUser();
-  const path = request.nextUrl.pathname;
-  const isProtected = PROTECTED.some((p) => path === p || path.startsWith(`${p}/`));
+  // Se o Supabase falhar ou demorar, segue como deslogado em vez de travar.
+  let user: Awaited<ReturnType<typeof supabase.auth.getUser>>["data"]["user"] = null;
+  try {
+    const { data } = await supabase.auth.getUser();
+    user = data.user;
+  } catch {
+    user = null;
+  }
+  const data = { user };
 
   if (isProtected && !data.user) {
     const url = request.nextUrl.clone();
