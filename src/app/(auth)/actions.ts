@@ -1,10 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { email, password, fullName } from "@/lib/validation";
-import { getSiteUrl, OAUTH_PROVIDERS, type OAuthProvider } from "@/lib/auth-providers";
+import { getSiteUrl } from "@/lib/site-url";
 import { safeRedirectPath } from "@/lib/utils";
 import { PRIVACY_VERSION } from "@/lib/site";
 
@@ -48,7 +49,8 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
     options: {
       // Só o nome vai nos metadados; o papel é sempre definido pelo banco.
       data: { full_name: parsed.data.fullName, privacy_version: PRIVACY_VERSION },
-      emailRedirectTo: `${siteUrl}/auth/confirm?next=/painel`,
+      // Exatamente a URL liberada no Supabase (Redirect URLs); depois de confirmar, vai para o painel.
+      emailRedirectTo: `${siteUrl}/auth/confirm`,
     },
   });
   if (error) {
@@ -58,29 +60,18 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
   }
   // Com a confirmação por e-mail desligada no Supabase, a conta já vem ativa e logada.
   if (!error && data.session) redirect("/painel");
-  return { ok: "Pronto! Se o e-mail for válido, você vai receber um link de confirmação para ativar a conta." };
-}
-
-// Login social (Google, GitHub): o Supabase cria a conta no primeiro acesso.
-export async function signInWithProvider(formData: FormData) {
-  const provider = String(formData.get("provider")) as OAuthProvider;
-  if (!OAUTH_PROVIDERS.includes(provider)) redirect("/entrar?erro=provedor");
-  const next = safeRedirectPath(formData.get("next"));
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider,
-    options: { redirectTo: `${await getSiteUrl()}/auth/confirm?next=${encodeURIComponent(next)}&consent=1` },
-  });
-  if (error || !data.url) redirect("/entrar?erro=provedor");
-  redirect(data.url);
+  return { ok: "Pronto! Enviamos um link para o seu e-mail. Clique nele e sua conta já abre ativa no painel." };
 }
 
 export async function requestPasswordReset(_: FormState, formData: FormData): Promise<FormState> {
   const parsed = email.safeParse(formData.get("email"));
   if (!parsed.success) return { error: "Informe um e-mail válido." };
   const supabase = await createClient();
+  // Marca este navegador para que /auth/confirm leve à troca de senha (o link do e-mail
+  // aponta para a mesma URL da confirmação de cadastro).
+  (await cookies()).set("pw_reset", "1", { httpOnly: true, secure: true, sameSite: "lax", path: "/auth", maxAge: 60 * 60 });
   await supabase.auth.resetPasswordForEmail(parsed.data, {
-    redirectTo: `${await getSiteUrl()}/auth/confirm?next=/conta/nova-senha`,
+    redirectTo: `${await getSiteUrl()}/auth/confirm`,
   });
   return { ok: "Se existir uma conta com esse e-mail, enviamos um link para criar uma nova senha." };
 }
