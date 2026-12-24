@@ -15,7 +15,8 @@ function buildCsp(nonce: string, supabaseUrl: string) {
     `connect-src 'self' ${supabaseUrl}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    // Login social: o envio do formulário redireciona para o Supabase e o provedor.
+    `form-action 'self' ${supabaseUrl} https://accounts.google.com https://github.com`,
     "object-src 'none'",
     "upgrade-insecure-requests",
   ].join("; ");
