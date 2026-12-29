@@ -8,13 +8,28 @@ import { SubmitButton } from "@/components/submit-button";
 import { toggleLessonDone } from "../../../actions";
 
 type Params = { params: Promise<{ slug: string; id: string }> };
+type Video = { title: string; url: string; channel?: string };
+
+// Só links do YouTube, abertos em outra aba.
+function videosDe(v: unknown): Video[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((x): x is Video => {
+    if (!x || typeof x.title !== "string" || typeof x.url !== "string") return false;
+    try {
+      const u = new URL(x.url);
+      return u.protocol === "https:" && /(^|\.)youtube\.com$|^youtu\.be$/.test(u.hostname);
+    } catch {
+      return false;
+    }
+  });
+}
 
 async function load(slug: string, id: string) {
   if (!uuid.safeParse(id).success) return null;
   const supabase = await createClient();
   const { data: lesson } = await supabase
     .from("lessons")
-    .select("id, code, title, minutes, content_md, sort, module_id, modules!inner(number, title, certifications!inner(slug))")
+    .select("id, code, title, minutes, content_md, videos, sort, module_id, modules!inner(number, title, certifications!inner(slug))")
     .eq("id", id)
     .eq("modules.certifications.slug", slug)
     .maybeSingle();
@@ -60,6 +75,33 @@ export default async function LessonPage({ params }: Params) {
       </header>
 
       <Markdown>{lesson.content_md}</Markdown>
+
+      {videosDe(lesson.videos).length > 0 && (
+        <section aria-labelledby="videos-t" className="mt-12 rounded-xl border border-line bg-ink-2 p-6">
+          <h2 id="videos-t" className="text-lg font-semibold">Vídeos para reforçar</h2>
+          <p className="mt-1 text-sm text-mute">Aulas gratuitas no YouTube sobre este tópico. Abrem em outra aba.</p>
+          <ul className="mt-5 space-y-2">
+            {videosDe(lesson.videos).map((v) => (
+              <li key={v.url}>
+                <a
+                  href={v.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-ink-3"
+                >
+                  <span aria-hidden className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-[#ff0033] text-[11px] text-white">▶</span>
+                  <span>
+                    <span className="block text-[15px] text-paper group-hover:text-sky">{v.title}</span>
+                    {v.channel && <span className="text-sm text-mute-2">{v.channel}</span>}
+                  </span>
+                  <span className="sr-only"> (abre em outra aba)</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-xs text-mute-2">Conteúdo de terceiros. Vídeos marcados como formato antigo seguem úteis para o conteúdo, mas a prova de 2026 tem cases e questões interativas.</p>
+        </section>
+      )}
 
       <footer className="mt-14 border-t border-line pt-8">
         <form action={toggleLessonDone} className="mb-10">

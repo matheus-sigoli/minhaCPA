@@ -18,7 +18,7 @@ export default async function Simulados({ searchParams }: { searchParams: Promis
   const { erro } = await searchParams;
   const supabase = await createClient();
   const [{ data: cert }, { data: history }] = await Promise.all([
-    supabase.from("certifications").select("slug, name, exam_questions, exam_minutes, pass_pct, modules(number, title, weight_pct)").eq("slug", "cpa").order("number", { referencedTable: "modules" }).single(),
+    supabase.from("certifications").select("slug, name, exam_questions, exam_minutes, pass_pct, exam_decision, modules(number, title, weight_pct)").eq("slug", "cpa").order("number", { referencedTable: "modules" }).single(),
     supabase.from("attempts").select("id, mode, started_at, submitted_at, expires_at, score_pct, passed, correct, total, modules(title)").order("started_at", { ascending: false }).limit(20),
   ]);
   const open = (history ?? []).find((a) => a.mode === "simulado" && !a.submitted_at && new Date(a.expires_at) > new Date());
@@ -42,7 +42,9 @@ export default async function Simulados({ searchParams }: { searchParams: Promis
               <div><dt className="text-xs text-mute-2">Aprovação</dt><dd className="mt-1 font-display text-2xl">{Math.round(cert.pass_pct ?? 70)}%</dd></div>
             </dl>
             <p className="mt-5 text-sm leading-relaxed text-mute">
-              Questões sorteadas no peso de cada módulo e embaralhadas. Suas respostas são salvas a cada clique; se o tempo acabar, o simulado é corrigido com o que foi marcado.
+              No formato da prova de 2026: {(cert.exam_questions ?? 50) - (cert.exam_decision ?? 0)} questões de múltipla escolha contextualizada,
+              sorteadas no peso de cada módulo, e {cert.exam_decision ?? 0} questões de decisão, em estudos de caso e em conversas com o cliente em que
+              cada resposta muda o passo seguinte. Suas respostas são salvas a cada clique; se o tempo acabar, o simulado é corrigido com o que foi marcado.
             </p>
             <div className="mt-auto pt-7">
               {open ? (
@@ -58,7 +60,7 @@ export default async function Simulados({ searchParams }: { searchParams: Promis
 
           <Card className="p-7">
             <Badge tone="sky">Treino por módulo</Badge>
-            <p className="mt-4 text-sm text-mute">10 questões, 30 minutos, correção comentada.</p>
+            <p className="mt-4 text-sm text-mute">10 questões, 40 minutos, com um case ou uma conversa do módulo e correção comentada.</p>
             <ul className="mt-5 divide-y divide-line border-t border-line">
               {(cert.modules ?? []).map((m: { number: number; title: string; weight_pct: number }) => (
                 <li key={m.number}>

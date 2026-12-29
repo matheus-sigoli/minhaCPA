@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { saveAnswer, submitAttempt } from "../actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { KIND_LABEL, clientMessage, splitCase } from "@/lib/exam";
 
 export type ExamQuestion = {
   position: number;
@@ -13,7 +14,22 @@ export type ExamQuestion = {
   selected_index: number | null;
   module_number: number;
   module_title: string;
+  kind: "multipla" | "caso" | "interativa";
+  group_id: string | null;
+  group_pos: number | null;
+  prompts: string[] | null;
 };
+
+
+/** Passos do mesmo case/interativa, em ordem. */
+function groupsOf(questions: ExamQuestion[]) {
+  const g = new Map<string, ExamQuestion[]>();
+  for (const q of questions) if (q.group_id) g.set(q.group_id, [...(g.get(q.group_id) ?? []), q]);
+  for (const list of g.values()) list.sort((a, b) => (a.group_pos ?? 0) - (b.group_pos ?? 0));
+  return g;
+}
+
+
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -49,6 +65,15 @@ export function ExamRunner({ attemptId, title, expiresAt, questions }: { attempt
 
   const q = questions[current];
   const answered = Object.values(answers).filter((v) => v != null).length;
+  const groups = useMemo(() => groupsOf(questions), [questions]);
+  const steps = q?.group_id ? groups.get(q.group_id) ?? [] : [];
+  const stepIdx = steps.findIndex((s) => s.position === q?.position);
+  const prevStep = stepIdx > 0 ? steps[stepIdx - 1] : null;
+  const nextStep = stepIdx >= 0 && stepIdx < steps.length - 1 ? steps[stepIdx + 1] : null;
+  // interativa: o passo só abre depois do anterior e fica fixo quando o seguinte foi respondido
+  const waiting = q?.kind === "interativa" && prevStep != null && answers[prevStep.position] == null;
+  const locked = q?.kind === "interativa" && nextStep != null && answers[nextStep.position] != null;
+  const blocked = waiting || locked;
 
   useEffect(() => {
     if (left === 0 && !autoSubmitted.current) {
@@ -59,6 +84,7 @@ export function ExamRunner({ attemptId, title, expiresAt, questions }: { attempt
 
   const choose = useCallback(
     (position: number, idx: number) => {
+      if (blocked) return;
       setAnswers((a) => ({ ...a, [position]: idx }));
       setSaveState("saving");
       startTransition(async () => {
@@ -66,7 +92,7 @@ export function ExamRunner({ attemptId, title, expiresAt, questions }: { attempt
         setSaveState(res.ok ? "idle" : "error");
       });
     },
-    [attemptId],
+    [attemptId, blocked],
   );
 
   // Atalhos: 1–5 escolhem alternativa, ←/→ navegam.
@@ -98,13 +124,31 @@ export function ExamRunner({ attemptId, title, expiresAt, questions }: { attempt
           </p>
         </div>
 
-        <h1 id="q-title" className="font-mono text-sm text-sky">Questão {current + 1} de {questions.length}</h1>
-        {q.case_text && (
-          <p className="mt-4 rounded-md border-l-2 border-gold bg-ink-2 px-4 py-3 text-[15px] leading-relaxed text-[#d6d9de]">{q.case_text}</p>
+        <h1 id="q-title" className="flex flex-wrap items-baseline gap-x-3 font-mono text-sm text-sky">
+          <span>Questão {current + 1} de {questions.length}</span>
+          <span className="text-xs text-mute-2">
+            {KIND_LABEL[q.kind ?? "multipla"]}{steps.length > 1 ? ` · ${q.kind === "interativa" ? "passo" : "pergunta"} ${stepIdx + 1} de ${steps.length}` : ""}
+          </span>
+        </h1>
+        {q.kind === "interativa" ? (
+          <ChatThread q={q} steps={steps.slice(0, stepIdx)} answers={answers} />
+        ) : (
+          <>
+            {q.case_text && <CaseBox text={q.case_text} />}
+            <p className="mt-5 text-xl leading-relaxed text-paper">{q.stem}</p>
+          </>
         )}
-        <p className="mt-5 text-xl leading-relaxed text-paper">{q.stem}</p>
+        {waiting && (
+          <p className="mt-5 rounded-md border border-line px-4 py-3 text-sm text-mute" role="status">
+            Esta conversa segue a sua resposta anterior. Responda o passo {stepIdx} primeiro.{" "}
+            <button type="button" className="text-sky underline underline-offset-4" onClick={() => setCurrent(questions.findIndex((x) => x.position === prevStep!.position))}>Ir para o passo {stepIdx}</button>
+          </p>
+        )}
+        {locked && (
+          <p className="mt-5 text-sm text-mute-2">A conversa já seguiu para o próximo passo, então esta resposta ficou fixa, como na prova.</p>
+        )}
 
-        <fieldset className="mt-7 space-y-2.5">
+        <fieldset className="mt-7 space-y-2.5" disabled={blocked}>
           <legend className="sr-only">Alternativas</legend>
           {q.options.map((opt, i) => {
             const selected = answers[q.position] === i;
@@ -112,8 +156,9 @@ export function ExamRunner({ attemptId, title, expiresAt, questions }: { attempt
               <label
                 key={i}
                 className={cn(
-                  "flex cursor-pointer items-start gap-4 rounded-lg border px-4 py-3.5 transition-colors",
-                  selected ? "border-sky bg-sky-wash" : "border-line hover:border-line-2 hover:bg-ink-2",
+                  "flex items-start gap-4 rounded-lg border px-4 py-3.5 transition-colors",
+                  blocked ? "cursor-not-allowed" : "cursor-pointer",
+                  selected ? "border-sky bg-sky-wash" : blocked ? "border-line opacity-60" : "border-line hover:border-line-2 hover:bg-ink-2",
                 )}
               >
                 <input
@@ -182,6 +227,53 @@ export function ExamRunner({ attemptId, title, expiresAt, questions }: { attempt
           )}
         </form>
       </aside>
+    </div>
+  );
+}
+
+function CaseBox({ text }: { text: string }) {
+  const { title, body } = splitCase(text);
+  return (
+    <div className="mt-4 rounded-md border-l-2 border-gold bg-ink-2 px-4 py-3">
+      {title && <p className="mb-1.5 text-sm font-semibold text-gold">{title}</p>}
+      <p className="whitespace-pre-line text-[15px] leading-relaxed text-[#d6d9de]">{body}</p>
+    </div>
+  );
+}
+
+/** Interativa: a conversa até aqui (mensagens do cliente e as suas respostas) e a mensagem atual. */
+function ChatThread({ q, steps, answers }: { q: ExamQuestion; steps: ExamQuestion[]; answers: Record<number, number | null> }) {
+  const { title, body } = splitCase(q.case_text);
+  const prev = steps.length ? steps[steps.length - 1] : null;
+  return (
+    <div className="mt-4 space-y-3">
+      <div className="rounded-md border-l-2 border-gold bg-ink-2 px-4 py-3">
+        {title && <p className="mb-1.5 text-sm font-semibold text-gold">{title}</p>}
+        <p className="whitespace-pre-line text-[15px] leading-relaxed text-[#d6d9de]">{body}</p>
+      </div>
+      <ol className="space-y-3" aria-label="Conversa até aqui">
+        {steps.map((s, i) => {
+          const sel = answers[s.position];
+          return (
+            <li key={s.position} className="space-y-2">
+              <p className="max-w-[85%] rounded-2xl rounded-tl-sm bg-ink-3 px-4 py-2.5 text-[15px] leading-relaxed text-paper">
+                <span className="sr-only">Cliente: </span>{clientMessage(s, i > 0 ? answers[steps[i - 1].position] : null)}
+              </p>
+              {sel != null && (
+                <p className="ml-auto max-w-[85%] rounded-2xl rounded-tr-sm bg-sky/15 px-4 py-2.5 text-[15px] leading-relaxed text-sky">
+                  <span className="sr-only">Você: </span>{s.options[sel]}
+                </p>
+              )}
+            </li>
+          );
+        })}
+        <li>
+          <p className="max-w-[85%] rounded-2xl rounded-tl-sm bg-ink-3 px-4 py-3 text-lg leading-relaxed text-paper">
+            <span className="sr-only">Cliente: </span>{clientMessage(q, prev ? answers[prev.position] : null)}
+          </p>
+        </li>
+      </ol>
+      <p className="text-sm text-mute">Qual é a melhor resposta para o cliente?</p>
     </div>
   );
 }
