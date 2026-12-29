@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { fetchWithTimeout, secureCookieOptions } from "@/lib/supabase/cookies";
+import { comPrazo, fetchWithTimeout, secureCookieOptions } from "@/lib/supabase/cookies";
 
 const PROTECTED = ["/painel", "/cursos", "/simulados", "/admin", "/conta"];
 
@@ -65,13 +65,7 @@ export async function middleware(request: NextRequest) {
 
   // Renova a sessão e valida o usuário a cada requisição.
   // Se o Supabase falhar ou demorar, segue como deslogado em vez de travar.
-  let user: Awaited<ReturnType<typeof supabase.auth.getUser>>["data"]["user"] = null;
-  try {
-    const { data } = await supabase.auth.getUser();
-    user = data.user;
-  } catch {
-    user = null;
-  }
+  const user = await comPrazo(supabase.auth.getUser().then((r) => r.data.user), 6000, null);
   const data = { user };
 
   if (isProtected && !data.user) {

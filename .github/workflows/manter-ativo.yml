@@ -1,0 +1,19 @@
+# Robô de reserva (o principal é o Cron da Vercel): a cada 2 dias consulta o banco pelo site
+# para o Supabase grátis não pausar o projeto. Se falhar, o GitHub avisa por e-mail.
+name: Manter o banco ativo
+on:
+  schedule:
+    - cron: '41 11 */2 * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Consultar o banco pelo site
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 30 https://minhacpa.vercel.app/api/manter-ativo; then exit 0; fi
+            sleep 60
+          done
+          exit 1

@@ -22,3 +22,12 @@ export function fetchWithTimeout(ms: number): typeof fetch {
     return fetch(input, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
   };
 }
+
+// Teto de tempo para uma chamada inteira (o getUser pode renovar a sessão e tentar de novo várias vezes,
+// passando dos 25 s que a Vercel dá ao middleware). Estourou: vale o valor reserva.
+export function comPrazo<T>(p: Promise<T>, ms: number, reserva: T): Promise<T> {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(reserva), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, () => { clearTimeout(t); resolve(reserva); });
+  });
+}
